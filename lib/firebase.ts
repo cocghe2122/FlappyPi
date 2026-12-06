@@ -1,6 +1,5 @@
 import { initializeApp } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
-
 const firebaseConfig = {
   apiKey: "AIzaSyDngPHnMyYNDnzrKNbPpUW0T9JBhhY-UHU",
   authDomain: "flappypi-app.firebaseapp.com",
@@ -13,7 +12,6 @@ const app = initializeApp(firebaseConfig);
 
 export const db = getFirestore(app);
 import { collection, addDoc, query, orderBy, limit, getDocs } from "firebase/firestore";
-
 export const saveScore = async (username: string, score: number) => {
   try {
     await addDoc(collection(db, "leaderboard"), {
