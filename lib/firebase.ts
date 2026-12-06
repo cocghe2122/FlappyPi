@@ -13,6 +13,7 @@ const app = initializeApp(firebaseConfig);
 
 export const db = getFirestore(app);
 import { collection, addDoc, query, orderBy, limit, getDocs } from "firebase/firestore";
+
 export const saveScore = async (username: string, score: number) => {
   try {
     await addDoc(collection(db, "leaderboard"), {
