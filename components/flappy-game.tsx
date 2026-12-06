@@ -175,6 +175,7 @@ export function FlappyGame() {
     setMode("over")
     sfx("hit")
     const finalScore = scoreRef.current
+    if (username) { saveScore(username, finalScore); }
     if (finalScore > bestRef.current) {
       bestRef.current = finalScore
       setBest(finalScore)
