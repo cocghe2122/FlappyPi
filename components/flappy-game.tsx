@@ -5,7 +5,6 @@ import { Volume2, VolumeX } from "lucide-react"
 import { usePiAuth } from "@/contexts/pi-auth-context"
 import { detectLang, dictionary, type Lang } from "@/lib/i18n"
 import { playSound } from "@/lib/sound"
-import { saveScore } from "../lib/firebase";
 import {
   GameOverScreen,
   Hud,
