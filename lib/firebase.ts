@@ -1,6 +1,5 @@
 import { initializeApp } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
-import { saveScore } from "@/lib/firebase";
 const firebaseConfig = {
   apiKey: "AIzaSyDngPHnMyYNDnzrKNbPpUW0T9JBhhY-UHU",
   authDomain: "flappypi-app.firebaseapp.com",
