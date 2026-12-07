@@ -182,7 +182,7 @@ export function FlappyGame() {
       setNewRecord(true)
       localStorage.setItem(bestKey(username), String(finalScore))
     }
-  }, [setMode, sfx, username])
+  }, [setMode, sfx, username, saveScore])
 
   const onScore = useCallback(() => {
     scoreRef.current += 1
