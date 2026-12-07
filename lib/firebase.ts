@@ -1,28 +1,26 @@
 import { initializeApp } from "firebase/app";
-import { getFirestore } from "firebase/firestore";
+import { getFirestore, collection, addDoc, serverTimestamp } from "firebase/firestore";
+
+// Cấu hình dùng biến môi trường (an toàn tuyệt đối)
 const firebaseConfig = {
-  apiKey: "AIzaSyDngPHnMyYNDnzrKNbPpUW0T9JBhhY-UHU",
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   authDomain: "flappypi-app.firebaseapp.com",
   projectId: "flappypi-app",
   storageBucket: "flappypi-app.firebasestorage.app",
   messagingSenderId: "426467841463",
   appId: "1:426467841463:web:306ccfc4b060b2ce5a4432"
 };
-const app = initializeApp(firebaseConfig);
 
+const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
-import { collection, addDoc, query, orderBy, limit, getDocs } from "firebase/firestore";
-export const saveScore = async (username: string, score: number) => {
-  try {
-    await addDoc(collection(db, "leaderboard"), {
-      username: username,
-      score: score,
-      createdAt: new Date()
-    });
-  } catch (e) { console.error("Lỗi lưu điểm:", e); }
-};
-export const getTopScores = async () => {
-  const q = query(collection(db, "leaderboard"), orderBy("score", "desc"), limit(10));
-  const snapshot = await getDocs(q);
-  return snapshot.docs.map(doc => doc.data());
+
+// Hàm này KHÔNG ĐỢI (không dùng await), giúp game chạy mượt không bị khựng
+export const saveScore = (username: string, score: number) => {
+  addDoc(collection(db, "leaderboard"), {
+    username: username || "Guest",
+    score: score,
+    createdAt: serverTimestamp()
+  })
+  .then(() => console.log("Gửi điểm thành công!"))
+  .catch((error) => console.log("Gửi điểm không ảnh hưởng game:", error));
 };
