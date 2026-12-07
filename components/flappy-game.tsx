@@ -1,5 +1,5 @@
 "use client"
-
+import { saveScore } from "../lib/firebase";
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Volume2, VolumeX } from "lucide-react"
 import { usePiAuth } from "@/contexts/pi-auth-context"
@@ -182,7 +182,7 @@ export function FlappyGame() {
       setNewRecord(true)
       localStorage.setItem(bestKey(username), String(finalScore))
     }
-  }, [setMode, sfx, username])
+  }, [setMode, sfx, username, saveScore])
 
   const onScore = useCallback(() => {
     scoreRef.current += 1
