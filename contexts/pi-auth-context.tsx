@@ -194,16 +194,38 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
       endpoint = BACKEND_URLS.LOGIN;
       payload = { pi_auth_token: accessToken };
     }
-           const mockLoginResponse = {
-        data: {
-            id: "user-test-123",
-            username: "Player1",
-            credits_balance: 1000,
-            terms_accepted: true
-        }
-    };
-    
-    setUserData(mockLoginResponse.data);
+             const authenticateAndLogin = async (accessToken: string, appId: string | null): Promise<void> => {
+    setAuthMessage("Logging in...");
+
+    try {
+      // Gọi thẳng về Backend API trên Vercel thay vì dùng dữ liệu giả Player1
+      const response = await fetch('/api/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ pi_auth_token: accessToken, app_id: appId }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to login with backend server');
+      }
+
+      const realUserData: LoginDTO = await response.json();
+      setUserData(realUserData);
+      setIsAuthenticated(true);
+
+      if (accessToken) {
+        setPiAccessToken(accessToken);
+        setApiAuthToken(accessToken);
+      }
+    } catch (err) {
+      console.error("Lỗi xác thực:", err);
+      setHasError(true);
+      setError(getErrorMessage(err));
+    }
+  };
+
 
     if (accessToken) {
         setPiAccessToken(accessToken);
