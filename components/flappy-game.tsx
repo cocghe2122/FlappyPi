@@ -505,6 +505,7 @@ onScoreRef.current()
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
+  }
   }, [])
 
   const handlePointer = () => {
@@ -583,5 +584,4 @@ onScoreRef.current()
       </div>
     </main>
   )
-}     
 }
