@@ -197,9 +197,11 @@ export function FlappyGame() {
     sfx("flap")
   }, [setMode, sfx])
 
-  const endRound = useCallback(() => {
+    const endRound = useCallback(() => {
     setMode("over")
-    sfx("hit")
+    try {
+      sfx("hit")
+    } catch {}
     const finalScore = scoreRef.current
     const durationMs = roundStartRef.current > 0 ? Date.now() - roundStartRef.current : 0
 
@@ -207,7 +209,9 @@ export function FlappyGame() {
       bestRef.current = finalScore
       setBest(finalScore)
       setNewRecord(true)
-      localStorage.setItem(bestKey(username), String(finalScore))
+      try {
+        localStorage.setItem(bestKey(username), String(finalScore))
+      } catch {}
     }
 
     if (uid && username) {
@@ -223,7 +227,9 @@ export function FlappyGame() {
           if (typeof data.userBest === "number") {
             bestRef.current = data.userBest
             setBest(data.userBest)
-            localStorage.setItem(bestKey(username), String(data.userBest))
+            try {
+              localStorage.setItem(bestKey(username), String(data.userBest))
+            } catch {}
           }
         })
         .catch((err) => console.error("Lỗi lưu điểm:", err))
