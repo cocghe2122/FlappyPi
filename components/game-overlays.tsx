@@ -250,12 +250,13 @@ interface GameOverProps {
 }
 
 export function GameOverScreen({
+export function GameOverScreen({
   t,
   score,
   best,
   newRecord,
   username,
-  top10,
+  top10 = [],
   lang = "vi",
   onReplay,
   onMenu,
@@ -263,16 +264,20 @@ export function GameOverScreen({
   const medal = medalForScore(score)
 
   const handleShare = () => {
-    const title = "Flappy Pi"
-    const message =
-      lang === "vi"
-        ? `Tôi vừa đạt ${score} điểm (Kỷ lục: ${best}) trong Flappy Pi! Hãy vào đua top cùng tôi trên Pi Browser nhé!`
-        : `I just scored ${score} (Best: ${best}) in Flappy Pi! Come beat my record on Pi Browser!`
+    try {
+      const title = "Flappy Pi"
+      const message =
+        lang === "vi"
+          ? `Tôi vừa đạt ${score} điểm (Kỷ lục: ${best}) trong Flappy Pi! Hãy vào đua top cùng tôi trên Pi Browser nhé!`
+          : `I just scored ${score} (Best: ${best}) in Flappy Pi! Come beat my record on Pi Browser!`
 
-    if (typeof window !== "undefined" && (window as any).Pi?.openShareDialog) {
-      ;(window as any).Pi.openShareDialog(title, message)
-    } else if (navigator.share) {
-      navigator.share({ title, text: message }).catch(() => {})
+      if (typeof window !== "undefined" && (window as any).Pi?.openShareDialog) {
+        ;(window as any).Pi.openShareDialog(title, message)
+      } else if (typeof navigator !== "undefined" && navigator.share) {
+        navigator.share({ title, text: message }).catch(() => {})
+      }
+    } catch (e) {
+      console.error("Share error:", e)
     }
   }
 
@@ -301,26 +306,25 @@ export function GameOverScreen({
         </div>
       </div>
 
-      {/* Bảng xếp hạng Top 10 Pioneers */}
       <div className="w-full max-w-xs rounded-2xl border border-white/15 bg-white/10 p-2.5">
         <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#fbbf24]">🏆 Top 10 Pioneers</p>
         <div className="max-h-24 space-y-1 overflow-y-auto pr-1 text-xs">
-          {top10.map((item, idx) => {
-            const badgeIcon = getHighestBadgeIcon(item.badges)
+          {(Array.isArray(top10) ? top10 : []).map((item, idx) => {
+            const badgeIcon = getHighestBadgeIcon(item?.badges)
             return (
               <div
-                key={`${item.username}-${idx}`}
+                key={`${item?.username ?? "user"}-${idx}`}
                 className={`flex items-center justify-between rounded-lg px-2 py-1 ${
-                  item.username === username
+                  item?.username === username
                     ? "bg-[#fbbf24]/25 font-bold text-[#fbbf24]"
                     : "bg-white/5 text-white/90"
                 }`}
               >
                 <span className="truncate">
                   <span className="mr-1.5 inline-block w-4 text-white/50">#{idx + 1}</span>
-                  @{item.username} {badgeIcon}
+                  @{item?.username ?? "pioneer"} {badgeIcon}
                 </span>
-                <span className="font-bold">{item.score}</span>
+                <span className="font-bold">{item?.score ?? 0}</span>
               </div>
             )
           })}
