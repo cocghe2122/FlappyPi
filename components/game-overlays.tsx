@@ -250,6 +250,7 @@ interface GameOverProps {
 }
 
 export function GameOverScreen({
+export function GameOverScreen({
   t,
   score,
   best,
@@ -260,7 +261,15 @@ export function GameOverScreen({
   onReplay,
   onMenu,
 }: GameOverProps) {
-  const medal = medalForScore(score)
+  // Tự tính huy chương & nhãn ngay bên trong để chống lỗi thiếu hàm
+  const medalInfo =
+    score >= 30
+      ? { label: t.medalGold || "Gold", style: "bg-[#fbbf24] border-[#fff3c4] text-[#3b0764]", icon: "π" }
+      : score >= 20
+      ? { label: t.medalSilver || "Silver", style: "bg-[#94a3b8] border-[#f1f5f9] text-white", icon: "π" }
+      : score >= 10
+      ? { label: t.medalBronze || "Bronze", style: "bg-[#b45309] border-[#fcd9a8] text-[#fff7ed]", icon: "π" }
+      : { label: t.medalNone || "No medal", style: "border-2 border-dashed border-white/30 text-white/30", icon: "?" }
 
   const handleShare = () => {
     try {
@@ -300,8 +309,12 @@ export function GameOverScreen({
           </div>
         </div>
         <div className="flex flex-col items-center gap-1.5 text-center">
-          <MedalBadge medal={medal} size="sm" />
-          <p className="max-w-24 text-[11px] text-white/80">{medalLabel(t, medal)}</p>
+          <span
+            className={`flex size-11 items-center justify-center rounded-full border-4 text-base font-bold shadow-lg ${medalInfo.style}`}
+          >
+            {medalInfo.icon}
+          </span>
+          <p className="max-w-24 text-[11px] text-white/80">{medalInfo.label}</p>
         </div>
       </div>
 
@@ -309,7 +322,9 @@ export function GameOverScreen({
         <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#fbbf24]">🏆 Top 10 Pioneers</p>
         <div className="max-h-24 space-y-1 overflow-y-auto pr-1 text-xs">
           {(Array.isArray(top10) ? top10 : []).map((item, idx) => {
-            const badgeIcon = getHighestBadgeIcon(item?.badges)
+            const s = item?.score ?? 0
+            const badgeIcon =
+              s >= 200 ? "👑" : s >= 100 ? "💎" : s >= 50 ? "🥇" : s >= 30 ? "🥈" : s >= 10 ? "🥉" : ""
             return (
               <div
                 key={`${item?.username ?? "user"}-${idx}`}
@@ -323,7 +338,7 @@ export function GameOverScreen({
                   <span className="mr-1.5 inline-block w-4 text-white/50">#{idx + 1}</span>
                   @{item?.username ?? "pioneer"} {badgeIcon}
                 </span>
-                <span className="font-bold">{item?.score ?? 0}</span>
+                <span className="font-bold">{s}</span>
               </div>
             )
           })}
@@ -337,7 +352,7 @@ export function GameOverScreen({
         </PrimaryButton>
         <div className="grid grid-cols-2 gap-2">
           <SecondaryButton onClick={handleShare}>
-            <Share2 className="size-4" aria-hidden="true" />
+            <span>📤</span>
             {lang === "vi" ? "Chia sẻ" : "Share"}
           </SecondaryButton>
           <SecondaryButton onClick={onMenu}>
@@ -350,52 +365,3 @@ export function GameOverScreen({
   )
 }
 
-interface HudProps {
-  t: Dictionary
-  score: number
-  soundOn: boolean
-  showPause: boolean
-  onPause: () => void
-  onToggleSound: () => void
-  toast: string | null
-}
-
-export function Hud({ t, score, soundOn, showPause, onPause, onToggleSound, toast }: HudProps) {
-  return (
-    <>
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-3">
-        <div className="pointer-events-auto">
-          {showPause ? (
-            <IconButton label={t.pause} onClick={onPause}>
-              <Pause className="size-5 fill-current" aria-hidden="true" />
-            </IconButton>
-          ) : (
-            <span className="block size-11" />
-          )}
-        </div>
-        <p
-          className="text-5xl font-bold text-white [text-shadow:0_3px_0_rgba(46,16,101,0.6)]"
-          aria-live="polite"
-          aria-label={`${t.score}: ${score}`}
-        >
-          {score}
-        </p>
-        <div className="pointer-events-auto">
-          <IconButton label={soundOn ? t.mute : t.unmute} onClick={onToggleSound}>
-            {soundOn ? <Volume2 className="size-5" aria-hidden="true" /> : <VolumeX className="size-5" aria-hidden="true" />}
-          </IconButton>
-        </div>
-      </div>
-      {toast && (
-        <div
-          role="status"
-          className="pointer-events-none absolute inset-x-0 top-20 flex justify-center px-4"
-        >
-          <span className="rounded-full bg-[#fbbf24] px-4 py-1 text-sm font-bold text-[#3b0764] shadow-lg">
-            {toast}
-          </span>
-        </div>
-      )}
-    </>
-  )
-}
