@@ -7,8 +7,8 @@ import React, {
   useEffect,
   type ReactNode,
 } from "react";
-import { PI_NETWORK_CONFIG, BACKEND_URLS } from "@/lib/system-config";
-import { api, setApiAuthToken } from "@/lib/api";
+import { PI_NETWORK_CONFIG } from "@/lib/system-config";
+import { setApiAuthToken } from "@/lib/api";
 
 export type LoginDTO = {
   id: string;
@@ -29,43 +29,46 @@ declare global {
   interface Window {
     Pi: {
       init: (config: { version: string; sandbox?: boolean }) => Promise<void>;
-      authenticate: (scopes: string[], paymentCallback?: (payment: any) => Promise<void>) => Promise<PiAuthResult>;
+      authenticate: (
+        scopes: string[],
+        paymentCallback?: (payment: any) => Promise<void>
+      ) => Promise<PiAuthResult>;
     };
   }
 }
 
-const COMMUNICATION_REQUEST_TYPE = '@pi:app:sdk:communication_information_request';
-const DEFAULT_ERROR_MESSAGE = 'Failed to authenticate or login. Please refresh and try again.';
+const COMMUNICATION_REQUEST_TYPE = "@pi:app:sdk:communication_information_request";
+const DEFAULT_ERROR_MESSAGE =
+  "Failed to authenticate or login. Please refresh and try again.";
 
 function isInIframe(): boolean {
   try {
     return window.self !== window.top;
   } catch (error) {
-    // Cross-origin access may throw when in an iframe
     if (
       error instanceof DOMException &&
-      (error.name === 'SecurityError' || error.code === DOMException.SECURITY_ERR || error.code === 18)
+      (error.name === "SecurityError" ||
+        error.code === DOMException.SECURITY_ERR ||
+        error.code === 18)
     ) {
       return true;
     }
-    // Firefox may throw generic Permission denied errors
     if (error instanceof Error && /Permission denied/i.test(error.message)) {
       return true;
     }
-
     throw error;
   }
 }
 
 function parseJsonSafely(value: any): any {
-  if (typeof value === 'string') {
+  if (typeof value === "string") {
     try {
       return JSON.parse(value);
     } catch (error) {
       return null;
     }
   }
-  return typeof value === 'object' && value !== null ? value : null;
+  return typeof value === "object" && value !== null ? value : null;
 }
 
 interface PiAuthContextType {
@@ -103,14 +106,10 @@ const loadPiSDK = (): Promise<void> => {
   });
 };
 
-/**
- * Requests authentication credentials from the parent window (App Studio) via postMessage.
- * Returns null if not in iframe, timeout, or missing token (non-fatal check).
- *
- * @returns {Promise<{accessToken: string, appId: string}|null>} Resolves with credentials or null
- */
-function requestParentCredentials(): Promise<{ accessToken: string; appId: string | null } | null> {
-  // Early return if not in an iframe
+function requestParentCredentials(): Promise<{
+  accessToken: string;
+  appId: string | null;
+} | null> {
   if (!isInIframe()) {
     return Promise.resolve(null);
   }
@@ -121,53 +120,53 @@ function requestParentCredentials(): Promise<{ accessToken: string; appId: strin
   return new Promise((resolve) => {
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
-    // Cleanup function to remove listener and clear timeout
     const cleanup = (listener: (event: MessageEvent) => void) => {
-      window.removeEventListener('message', listener);
+      window.removeEventListener("message", listener);
       if (timeoutId !== null) {
         clearTimeout(timeoutId);
       }
     };
 
     const messageListener = (event: MessageEvent) => {
-      // Security: only accept messages from parent window
       if (event.source !== window.parent) {
         return;
       }
 
-      // Validate message type and request ID match
       const data = parseJsonSafely(event.data);
-      if (!data || data.type !== COMMUNICATION_REQUEST_TYPE || data.id !== requestId) {
+      if (
+        !data ||
+        data.type !== COMMUNICATION_REQUEST_TYPE ||
+        data.id !== requestId
+      ) {
         return;
       }
 
       cleanup(messageListener);
 
-      // Extract credentials from response payload
-      const payload = typeof data.payload === 'object' && data.payload !== null ? data.payload : {};
-      const accessToken = typeof payload.accessToken === 'string' ? payload.accessToken : null;
-      const appId = typeof payload.appId === 'string' ? payload.appId : null;
+      const payload =
+        typeof data.payload === "object" && data.payload !== null
+          ? data.payload
+          : {};
+      const accessToken =
+        typeof payload.accessToken === "string" ? payload.accessToken : null;
+      const appId = typeof payload.appId === "string" ? payload.appId : null;
 
-      // Return credentials or null if missing token
       resolve(accessToken ? { accessToken, appId } : null);
     };
 
-    // Set timeout handler (resolve with null on timeout)
     timeoutId = setTimeout(() => {
       cleanup(messageListener);
       resolve(null);
     }, timeoutMs);
 
-    // Register listener before sending request to avoid race condition
-    window.addEventListener('message', messageListener);
+    window.addEventListener("message", messageListener);
 
-    // Send request to parent window to get credentials
     window.parent.postMessage(
       JSON.stringify({
         type: COMMUNICATION_REQUEST_TYPE,
-        id: requestId
+        id: requestId,
       }),
-      '*'
+      "*"
     );
   });
 }
@@ -179,36 +178,6 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
   const [piAccessToken, setPiAccessToken] = useState<string | null>(null);
   const [userData, setUserData] = useState<LoginDTO | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const authenticateAndLogin = async (accessToken: string, appId: string | null): Promise<void> => {
-    setAuthMessage("Logging in...");
-
-    try {
-      const response = await fetch('/api/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ pi_auth_token: accessToken, app_id: appId }),
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to login with backend server');
-      }
-
-      const realUserData: LoginDTO = await response.json();
-      setUserData(realUserData);
-      setIsAuthenticated(true);
-
-      if (accessToken) {
-        setPiAccessToken(accessToken);
-        setApiAuthToken(accessToken);
-      }
-    } catch (err) {
-      console.error("Lỗi xác thực:", err);
-      setHasError(true);
-      setError(getErrorMessage(err));
-    };
 
   const getErrorMessage = (error: unknown): string => {
     if (!(error instanceof Error))
@@ -226,6 +195,40 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
       return "Failed to connect to backend server. Please try again later.";
 
     return `Authentication error: ${errorMessage}`;
+  };
+
+  const authenticateAndLogin = async (
+    accessToken: string,
+    appId: string | null
+  ): Promise<void> => {
+    setAuthMessage("Logging in...");
+
+    try {
+      const response = await fetch("/api/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ pi_auth_token: accessToken, app_id: appId }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to login with backend server");
+      }
+
+      const realUserData: LoginDTO = await response.json();
+      setUserData(realUserData);
+      setIsAuthenticated(true);
+
+      if (accessToken) {
+        setPiAccessToken(accessToken);
+        setApiAuthToken(accessToken);
+      }
+    } catch (err) {
+      console.error("Lỗi xác thực:", err);
+      setHasError(true);
+      setError(getErrorMessage(err));
+    }
   };
 
   const authenticateViaPiSdk = async (): Promise<void> => {
@@ -249,17 +252,16 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
     setError(null);
     setHasError(false);
     try {
-      // Probe for parent credentials (App Studio iframe environment)
       const parentCredentials = await requestParentCredentials();
 
-      // If parent (App Studio) provides credentials, use iframe flow
       if (parentCredentials) {
-        await authenticateAndLogin(parentCredentials.accessToken, parentCredentials.appId);
+        await authenticateAndLogin(
+          parentCredentials.accessToken,
+          parentCredentials.appId
+        );
       } else {
-        // Fallback to Pi SDK authentication
         setAuthMessage("Loading Pi Network SDK...");
 
-        // Only load if not already loaded
         if (typeof window.Pi === "undefined") {
           await loadPiSDK();
         }
@@ -270,16 +272,13 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
 
         await authenticateViaPiSdk();
       }
-
-      setIsAuthenticated(true);
-      setHasError(false);
     } catch (err: any) {
-      console.error("❌ Chi tiết lỗi:", err);
+      console.error("Chi tiết lỗi:", err);
       setHasError(true);
       const errorText = err instanceof Error ? err.message : String(err);
       setAuthMessage(`LỖI HỆ THỐNG: ${errorText}`);
-      setError(errorText)
- }
+      setError(errorText);
+    }
   };
 
   useEffect(() => {
@@ -301,22 +300,10 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * Hook to access Pi Network authentication state and user data
- *
- * Must be used within a component wrapped by PiAuthProvider.
- * Provides read-only access to authentication state and user data.
- *
- * @returns {PiAuthContextType} Authentication state and methods
- * @throws {Error} If used outside of PiAuthProvider
- *
- * @example
- * const { piAccessToken, userData, isAuthenticated, reinitialize } = usePiAuth();
- */
 export function usePiAuth() {
   const context = useContext(PiAuthContext);
   if (context === undefined) {
     throw new Error("usePiAuth must be used within a PiAuthProvider");
   }
   return context;
-}
+  }
