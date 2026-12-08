@@ -251,16 +251,31 @@ interface GameOverProps {
 
 export function GameOverScreen({
   t,
-  lang,
   score,
   best,
   newRecord,
   username,
   top10,
+  lang = "vi",
   onReplay,
   onMenu,
 }: GameOverProps) {
   const medal = medalForScore(score)
+
+  const handleShare = () => {
+    const title = "Flappy Pi"
+    const message =
+      lang === "vi"
+        ? `Tôi vừa đạt ${score} điểm (Kỷ lục: ${best}) trong Flappy Pi! Hãy vào đua top cùng tôi trên Pi Browser nhé!`
+        : `I just scored ${score} (Best: ${best}) in Flappy Pi! Come beat my record on Pi Browser!`
+
+    if (typeof window !== "undefined" && (window as any).Pi?.openShareDialog) {
+      ;(window as any).Pi.openShareDialog(title, message)
+    } else if (navigator.share) {
+      navigator.share({ title, text: message }).catch(() => {})
+    }
+  }
+
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#2e1065]/90 px-5 text-white backdrop-blur-[2px]">
       <h2 className="text-2xl font-bold">{t.gameOver}</h2>
@@ -269,7 +284,7 @@ export function GameOverScreen({
           {t.newRecord}
         </p>
       )}
-      <div className="flex w-full max-w-xs items-center justify-between rounded-2xl border border-white/20 bg-white/10 p-3.5">
+      <div className="flex w-full max-w-xs items-center justify-between rounded-2xl border border-white/20 bg-white/10 p-4">
         <div className="flex flex-col gap-2">
           <div>
             <p className="text-[11px] uppercase tracking-wide text-white/60">{t.score}</p>
@@ -280,69 +295,104 @@ export function GameOverScreen({
             <p className="text-lg font-semibold leading-none">{best}</p>
           </div>
         </div>
-      {medalLabel(lang, medal)}
-{/* Bảng xếp hạng Top 10 */}
-🏆 Top 10 Pioneers
-{top10.map((item, idx) => {
-const badgeIcon = getBadgeIcon(item.badge ?? medalForScore(item.score))
-return (
-<div
-key={${item.username}-${idx}}
-className={flex items-center justify-between rounded-lg px-2 py-1 ${ item.username === username ? "bg-[#fbbf24]/25 font-bold text-[#fbbf24]" : "bg-white/5 text-white/90" }}
->
+        <div className="flex flex-col items-center gap-1.5 text-center">
+          <MedalBadge medal={medal} size="sm" />
+          <p className="max-w-24 text-[11px] text-white/80">{medalLabel(t, medal)}</p>
+        </div>
+      </div>
 
-#{idx + 1}
-@{item.username} {badgeIcon && {badgeIcon}}
+      {/* Bảng xếp hạng Top 10 Pioneers */}
+      <div className="w-full max-w-xs rounded-2xl border border-white/15 bg-white/10 p-2.5">
+        <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#fbbf24]">🏆 Top 10 Pioneers</p>
+        <div className="max-h-24 space-y-1 overflow-y-auto pr-1 text-xs">
+          {top10.map((item, idx) => {
+            const badgeIcon = getHighestBadgeIcon(item.badges)
+            return (
+              <div
+                key={`${item.username}-${idx}`}
+                className={`flex items-center justify-between rounded-lg px-2 py-1 ${
+                  item.username === username
+                    ? "bg-[#fbbf24]/25 font-bold text-[#fbbf24]"
+                    : "bg-white/5 text-white/90"
+                }`}
+              >
+                <span className="truncate">
+                  <span className="mr-1.5 inline-block w-4 text-white/50">#{idx + 1}</span>
+                  @{item.username} {badgeIcon}
+                </span>
+                <span className="font-bold">{item.score}</span>
+              </div>
+            )
+          })}
+        </div>
+      </div>
 
-{item.score}
-
-)
-})}
-
-{t.replay}
-
-
-
-{t.menu}
-
-
-
-)
+      <div className="flex w-full max-w-xs flex-col gap-2">
+        <PrimaryButton onClick={onReplay}>
+          <RotateCcw className="size-5" aria-hidden="true" />
+          {t.replay}
+        </PrimaryButton>
+        <div className="grid grid-cols-2 gap-2">
+          <SecondaryButton onClick={handleShare}>
+            <Share2 className="size-4" aria-hidden="true" />
+            {lang === "vi" ? "Chia sẻ" : "Share"}
+          </SecondaryButton>
+          <SecondaryButton onClick={onMenu}>
+            <Home className="size-4" aria-hidden="true" />
+            {t.menu}
+          </SecondaryButton>
+        </div>
+      </div>
+    </div>
+  )
 }
+
 interface HudProps {
-t: Dictionary
-score: number
-soundOn: boolean
-showPause: boolean
-onPause: () => void
-onToggleSound: () => void
-toast: string | null
+  t: Dictionary
+  score: number
+  soundOn: boolean
+  showPause: boolean
+  onPause: () => void
+  onToggleSound: () => void
+  toast: string | null
 }
+
 export function Hud({ t, score, soundOn, showPause, onPause, onToggleSound, toast }: HudProps) {
-return (
-<>
-
-
-{showPause ? (
-
-
-
-) : (
-
-)}
-{score}
-<IconButton label={soundOn ? t.mute : t.unmute} onClick={onToggleSound}>
-{soundOn ?  : }
-
-
-
-{toast && (
-
-
-{toast}
-
-
-)}
-</>
-)
-  }
+  return (
+    <>
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-3">
+        <div className="pointer-events-auto">
+          {showPause ? (
+            <IconButton label={t.pause} onClick={onPause}>
+              <Pause className="size-5 fill-current" aria-hidden="true" />
+            </IconButton>
+          ) : (
+            <span className="block size-11" />
+          )}
+        </div>
+        <p
+          className="text-5xl font-bold text-white [text-shadow:0_3px_0_rgba(46,16,101,0.6)]"
+          aria-live="polite"
+          aria-label={`${t.score}: ${score}`}
+        >
+          {score}
+        </p>
+        <div className="pointer-events-auto">
+          <IconButton label={soundOn ? t.mute : t.unmute} onClick={onToggleSound}>
+            {soundOn ? <Volume2 className="size-5" aria-hidden="true" /> : <VolumeX className="size-5" aria-hidden="true" />}
+          </IconButton>
+        </div>
+      </div>
+      {toast && (
+        <div
+          role="status"
+          className="pointer-events-none absolute inset-x-0 top-20 flex justify-center px-4"
+        >
+          <span className="rounded-full bg-[#fbbf24] px-4 py-1 text-sm font-bold text-[#3b0764] shadow-lg">
+            {toast}
+          </span>
+        </div>
+      )}
+    </>
+  )
+}
