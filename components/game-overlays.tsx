@@ -1,7 +1,7 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { Languages, Pause, Play, RotateCcw, Home, Volume2, VolumeX } from "lucide-react"
+import { Languages, Pause, Play, RotateCcw, Home, Volume2, VolumeX, Share2 } from "lucide-react"
 import type { Dictionary, Lang } from "@/lib/i18n"
 
 export type Medal = "pioneer" | "pilot" | "master" | "legend" | "mythic" | null
