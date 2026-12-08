@@ -181,7 +181,6 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
 
   const authenticateAndLogin = async (accessToken: string, appId: string | null): Promise<void> => {
-    const authenticateAndLogin = async (accessToken: string, appId: string | null): Promise<void> => {
     setAuthMessage("Logging in...");
 
     try {
@@ -209,8 +208,7 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
       console.error("Lỗi xác thực:", err);
       setHasError(true);
       setError(getErrorMessage(err));
-    }
-  };
+    };
 
   const getErrorMessage = (error: unknown): string => {
     if (!(error instanceof Error))
