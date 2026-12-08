@@ -194,11 +194,10 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
       endpoint = BACKEND_URLS.LOGIN;
       payload = { pi_auth_token: accessToken };
     }
-             const authenticateAndLogin = async (accessToken: string, appId: string | null): Promise<void> => {
+  const authenticateAndLogin = async (accessToken: string, appId: string | null): Promise<void> => {
     setAuthMessage("Logging in...");
 
     try {
-      // Gọi thẳng về Backend API trên Vercel thay vì dùng dữ liệu giả Player1
       const response = await fetch('/api/login', {
         method: 'POST',
         headers: {
@@ -226,10 +225,6 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-
-    if (accessToken) {
-        setPiAccessToken(accessToken);
-        setApiAuthToken(accessToken);
     }
   };
 
