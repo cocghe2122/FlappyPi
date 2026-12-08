@@ -347,7 +347,6 @@ export function FlappyGame() {
           bird.y = floor
           bird.v = 0
         }
-Hãy thận trọng khi sử dụng mã.
 return
 }
 if (bird.y < BIRD_R) {
