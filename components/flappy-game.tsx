@@ -383,11 +383,13 @@ endRoundRef.current()
 return
 }
 if (!p.passed && p.x + PIPE_W < BIRD_X - BIRD_R) {
-p.passed = true
-onScoreRef.current()
-}
-}
- const drawCloud = (c: Cloud) => {
+          p.passed = true
+          onScoreRef.current()
+        }
+      }
+    }
+
+    const drawCloud = (c: Cloud) => {
       ctx.beginPath()
       ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2)
       ctx.arc(c.x + c.r * 0.9, c.y + 4, c.r * 0.75, 0, Math.PI * 2)
@@ -505,7 +507,6 @@ onScoreRef.current()
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }
   }, [])
 
   const handlePointer = () => {
