@@ -490,43 +490,74 @@ return () => cancelAnimationFrame(raf)
 const handlePointer = () => {
 if (modeRef.current === "ready" || modeRef.current === "playing") flap()
 }
-const playing = mode === "ready" || mode === "playing"
-return (
+  const playing = mode === "ready" || mode === "playing"
 
-<div
-className="relative h-full max-h-[100dvh] w-full max-w-[min(100vw,calc(100dvh*0.6))] touch-none select-none overflow-hidden"
-style={{ aspectRatio: ${W} / ${H} }}
-onPointerDown={handlePointer}
->
-{(playing || mode === "paused") && (
-<Hud
-t={t}
-score={score}
-soundOn={soundOn}
-showPause={mode === "playing"}
-onPause={pause}
-onToggleSound={toggleSound}
-toast={toast}
-/>
-)}
-{mode === "ready" && (
-{t.tapToStart}
-)}
-{mode === "menu" && (
-<>
+  return (
+    <main className="flex h-dvh w-full items-center justify-center bg-[#2e1065]">
+      <div
+        className="relative h-full max-h-[100dvh] w-full max-w-[min(100vw,calc(100dvh*0.6))] touch-none select-none overflow-hidden"
+        style={{ aspectRatio: `${W} / ${H}` }}
+        onPointerDown={handlePointer}
+      >
+        <canvas
+          ref={canvasRef}
+          className="size-full"
+          role="img"
+          aria-label="Flappy Pi"
+        />
 
+        {(playing || mode === "paused") && (
+          <Hud
+            t={t}
+            score={score}
+            soundOn={soundOn}
+            showPause={mode === "playing"}
+            onPause={pause}
+            onToggleSound={toggleSound}
+            toast={toast}
+          />
+        )}
 
-<IconButton label={soundOn ? t.mute : t.unmute} onClick={toggleSound}>
-{soundOn ?  : }
+        {mode === "ready" && (
+          <p className="pointer-events-none absolute inset-x-0 top-[62%] text-center text-lg font-semibold text-white [text-shadow:0_2px_0_rgba(46,16,101,0.6)]">
+            {t.tapToStart}
+          </p>
+        )}
 
+        {mode === "menu" && (
+          <>
+            <MenuScreen
+              t={t}
+              username={username}
+              best={best}
+              lang={lang}
+              top10={top10}
+              onPlay={startRound}
+              onToggleLang={toggleLang}
+            />
+            <div className="absolute right-3 top-3">
+              <IconButton label={soundOn ? t.soundOff : t.soundOn} onClick={toggleSound}>
+                {soundOn ? <Volume2 className="size-5" aria-hidden="true" /> : <VolumeX className="size-5" aria-hidden="true" />}
+              </IconButton>
+            </div>
+          </>
+        )}
 
-</>
-)}
-{mode === "paused" && }
-{mode === "over" && (
+        {mode === "paused" && <PauseScreen t={t} onResume={resume} onMenu={goMenu} />}
 
-)}
-
-
-)
+        {mode === "over" && (
+          <GameOverScreen
+            t={t}
+            score={score}
+            best={best}
+            newRecord={newRecord}
+            username={username}
+            top10={top10}
+            onReplay={startRound}
+            onMenu={goMenu}
+          />
+        )}
+      </div>
+    </main>
+  )
 }
