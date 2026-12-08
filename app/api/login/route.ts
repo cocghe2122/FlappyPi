@@ -9,7 +9,7 @@ export async function POST(request: Request) {
     }
 
     // Gọi trực tiếp lên máy chủ Pi Network để lấy thông tin Pioneer thật
-    const response = await fetch('https://minepi.com', {
+    const response = await fetch('https://api.minepi.com/v2/me', {
       headers: {
         Authorization: `Bearer ${pi_auth_token}`,
       },
