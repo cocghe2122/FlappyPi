@@ -181,20 +181,7 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
 
   const authenticateAndLogin = async (accessToken: string, appId: string | null): Promise<void> => {
-    setAuthMessage("Logging in...");
-
-    let endpoint: string;
-    let payload: { pi_auth_token: string; app_id?: string };
-    if (appId) {
-      // Use /login/preview when appId is provided (App Studio iframe flow)
-      endpoint = BACKEND_URLS.LOGIN_PREVIEW;
-      payload = { pi_auth_token: accessToken, app_id: appId };
-    } else {
-      // Use /login when appId is null (normal Pi app context)
-      endpoint = BACKEND_URLS.LOGIN;
-      payload = { pi_auth_token: accessToken };
-    }
-  const authenticateAndLogin = async (accessToken: string, appId: string | null): Promise<void> => {
+    const authenticateAndLogin = async (accessToken: string, appId: string | null): Promise<void> => {
     setAuthMessage("Logging in...");
 
     try {
@@ -222,9 +209,6 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
       console.error("Lỗi xác thực:", err);
       setHasError(true);
       setError(getErrorMessage(err));
-    }
-  };
-
     }
   };
 
