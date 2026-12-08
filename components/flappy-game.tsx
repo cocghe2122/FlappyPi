@@ -64,6 +64,7 @@ export function FlappyGame() {
   const soundRef = useRef(true)
   const scoreRef = useRef(0)
   const bestRef = useRef(0)
+  const roundStartRef = useRef<number>(0)
   const birdRef = useRef({ y: H / 2 - 40, prevY: H / 2 - 40, v: 0, rot: 0, prevRot: 0 })
   const groundSpeedRef = useRef(0)
   const pipesRef = useRef<Pipe[]>([])
@@ -80,6 +81,7 @@ export function FlappyGame() {
   const [soundOn, setSoundOn] = useState(true)
   const [toast, setToast] = useState<string | null>(null)
   const [top10, setTop10] = useState<LeaderboardEntry[]>([])
+  const [userBadges, setUserBadges] = useState<string[]>([])
 
   const t = dictionary[lang]
 
@@ -92,17 +94,22 @@ export function FlappyGame() {
     if (soundRef.current) playSound(name)
   }, [])
 
-  // Tải bảng xếp hạng Top 10 từ Firestore qua Vercel Backend khi mở game
+  // Tải Top 10, Kỷ lục thật (userBest) và Tủ Huy Hiệu từ Firestore
   useEffect(() => {
-    fetch("/api/score")
+    const query = uid ? `/api/score?uid=${encodeURIComponent(uid)}` : "/api/score"
+    fetch(query)
       .then((res) => res.json())
       .then((data) => {
-        if (Array.isArray(data.top10)) {
-          setTop10(data.top10)
+        if (Array.isArray(data.top10)) setTop10(data.top10)
+        if (Array.isArray(data.userBadges)) setUserBadges(data.userBadges)
+        if (typeof data.userBest === "number" && uid) {
+          bestRef.current = data.userBest
+          setBest(data.userBest)
+          localStorage.setItem(bestKey(username), String(data.userBest))
         }
       })
-      .catch((err) => console.error("Lỗi tải Top 10:", err))
-  }, [])
+      .catch((err) => console.error("Lỗi tải dữ liệu:", err))
+  }, [uid, username])
 
   useEffect(() => {
     let saved: { lang?: Lang; sound?: boolean } = {}
@@ -122,11 +129,12 @@ export function FlappyGame() {
   }, [lang])
 
   useEffect(() => {
+    if (uid) return
     const stored = Number.parseInt(localStorage.getItem(bestKey(username)) ?? "0", 10)
     const value = Number.isFinite(stored) ? stored : 0
     bestRef.current = value
     setBest(value)
-  }, [username])
+  }, [uid, username])
 
   const saveSettings = (nextLang: Lang, nextSound: boolean) => {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ lang: nextLang, sound: nextSound }))
@@ -155,6 +163,7 @@ export function FlappyGame() {
     birdRef.current = { y: H / 2 - 40, prevY: H / 2 - 40, v: 0, rot: 0, prevRot: 0 }
     pipesRef.current = []
     scoreRef.current = 0
+    roundStartRef.current = 0
     setScore(0)
     setNewRecord(false)
     setToast(null)
@@ -179,7 +188,10 @@ export function FlappyGame() {
   }, [setMode])
 
   const flap = useCallback(() => {
-    if (modeRef.current === "ready") setMode("playing")
+    if (modeRef.current === "ready") {
+      roundStartRef.current = Date.now()
+      setMode("playing")
+    }
     if (modeRef.current !== "playing") return
     birdRef.current.v = FLAP
     sfx("flap")
@@ -189,6 +201,7 @@ export function FlappyGame() {
     setMode("over")
     sfx("hit")
     const finalScore = scoreRef.current
+    const durationMs = roundStartRef.current > 0 ? Date.now() - roundStartRef.current : 0
 
     if (finalScore > bestRef.current) {
       bestRef.current = finalScore
@@ -197,17 +210,20 @@ export function FlappyGame() {
       localStorage.setItem(bestKey(username), String(finalScore))
     }
 
-    // Gửi điểm lên Vercel Backend để lưu vào Firestore và cập nhật Top 10
     if (uid && username) {
       fetch("/api/score", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ uid, username, score: finalScore }),
+        body: JSON.stringify({ uid, username, score: finalScore, durationMs }),
       })
         .then((res) => res.json())
         .then((data) => {
-          if (Array.isArray(data.top10)) {
-            setTop10(data.top10)
+          if (Array.isArray(data.top10)) setTop10(data.top10)
+          if (Array.isArray(data.userBadges)) setUserBadges(data.userBadges)
+          if (typeof data.userBest === "number") {
+            bestRef.current = data.userBest
+            setBest(data.userBest)
+            localStorage.setItem(bestKey(username), String(data.userBest))
           }
         })
         .catch((err) => console.error("Lỗi lưu điểm:", err))
@@ -317,36 +333,33 @@ export function FlappyGame() {
         groundOffsetRef.current = (groundOffsetRef.current + speed * dt) % 24
 
         const lastPipe = pipesRef.current[pipesRef.current.length - 1]
-        if (!lastPipe || lastPipe.x < W - PIPE_SPACING) {
-          const margin = 80
-          const minY = margin + gap / 2
-          const maxY = H - GROUND - margin - gap / 2
-          const gapY = minY + Math.random() * (maxY - minY)
-          pipesRef.current.push({
-            x: W + 20,
-            prevX: W + 20,
-            gapY,
-            gap,
-            passed: false,
-          })
-        }
-
-        for (const p of pipesRef.current) {
-          p.x -= speed * dt
-        }
-        pipesRef.current = pipesRef.current.filter((p) => p.x + PIPE_W > -20)
-      }
-
-      bird.v = Math.min(bird.v + GRAVITY * dt, MAX_FALL)
-      bird.y += bird.v * dt
-      bird.rot = Math.max(-0.5, Math.min(1.2, bird.v * 0.22))
-
-      if (current !== "playing") {
-        const floor = H - GROUND - BIRD_R
-        if (bird.y > floor) {
-          bird.y = floor
-          bird.v = 0
-        }
+if (!lastPipe || lastPipe.x < W - PIPE_SPACING) {
+const margin = 80
+const minY = margin + gap / 2
+const maxY = H - GROUND - margin - gap / 2
+const gapY = minY + Math.random() * (maxY - minY)
+pipesRef.current.push({
+x: W + 20,
+prevX: W + 20,
+gapY,
+gap,
+passed: false,
+})
+}
+for (const p of pipesRef.current) {
+p.x -= speed * dt
+}
+pipesRef.current = pipesRef.current.filter((p) => p.x + PIPE_W > -20)
+}
+bird.v = Math.min(bird.v + GRAVITY * dt, MAX_FALL)
+bird.y += bird.v * dt
+bird.rot = Math.max(-0.5, Math.min(1.2, bird.v * 0.22))
+if (current !== "playing") {
+const floor = H - GROUND - BIRD_R
+if (bird.y > floor) {
+bird.y = floor
+bird.v = 0
+}
 return
 }
 if (bird.y < BIRD_R) {
@@ -374,121 +387,130 @@ p.passed = true
 onScoreRef.current()
 }
 }
-}
-const drawCloud = (c: Cloud) => {
-ctx.beginPath()
-ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2)
-ctx.arc(c.x + c.r * 0.9, c.y + 4, c.r * 0.75, 0, Math.PI * 2)
-ctx.arc(c.x - c.r * 0.9, c.y + 6, c.r * 0.65, 0, Math.PI * 2)
-ctx.fill()
-}
-const background = document.createElement("canvas")
-background.width = W * dpr
-background.height = H * dpr
-const bgCtx = background.getContext("2d")
-if (bgCtx) {
-bgCtx.scale(dpr, dpr)
-const sky = bgCtx.createLinearGradient(0, 0, 0, H)
-sky.addColorStop(0, "#2e1065")
-sky.addColorStop(0.45, "#6d28d9")
-sky.addColorStop(0.8, "#c026d3")
-sky.addColorStop(1, "#fb923c")
-bgCtx.fillStyle = sky
-bgCtx.fillRect(0, 0, W, H)
-const sunY = H - GROUND - 70
-const sun = bgCtx.createRadialGradient(W * 0.7, sunY, 6, W * 0.7, sunY, 90)
-sun.addColorStop(0, "rgba(254,243,199,0.95)")
-sun.addColorStop(0.35, "rgba(251,191,36,0.55)")
-sun.addColorStop(1, "rgba(251,146,60,0)")
-bgCtx.fillStyle = sun
-bgCtx.fillRect(0, sunY - 100, W, 200)
-}
-const draw = (alpha: number) => {
-ctx.drawImage(background, 0, 0, W, H)
-ctx.fillStyle = "rgba(255,214,235,0.22)"
-const cloudShift = modeRef.current === "paused" ? 0 : alpha
-for (const c of cloudsRef.current) {
-c.x -= c.speed * cloudShift
-drawCloud(c)
-c.x += c.speed * cloudShift
-}
-for (const p of pipesRef.current) {
-const px = p.prevX + (p.x - p.prevX) * alpha
-const topH = p.gapY - p.gap / 2
-const bottomY = p.gapY + p.gap / 2
-ctx.fillStyle = "#0d9488"
-ctx.fillRect(px, 0, PIPE_W, topH)
-ctx.fillRect(px, bottomY, PIPE_W, H - GROUND - bottomY)
-ctx.fillStyle = "#5eead4"
-ctx.fillRect(px + 6, 0, 8, topH)
-ctx.fillRect(px + 6, bottomY, 8, H - GROUND - bottomY)
-ctx.fillStyle = "#14b8a6"
-ctx.fillRect(px - 4, topH - 18, PIPE_W + 8, 18)
-ctx.fillRect(px - 4, bottomY, PIPE_W + 8, 18)
-ctx.fillStyle = "rgba(19,78,74,0.45)"
-ctx.fillRect(px - 4, topH - 4, PIPE_W + 8, 4)
-ctx.fillRect(px - 4, bottomY + 14, PIPE_W + 8, 4)
-}
-ctx.fillStyle = "#2e1065"
-ctx.fillRect(0, H - GROUND, W, GROUND)
-ctx.fillStyle = "#fbbf24"
-ctx.fillRect(0, H - GROUND, W, 5)
-ctx.fillStyle = "#4c1d95"
-const groundShift = (groundOffsetRef.current + groundSpeedRef.current * alpha) % 24
-for (let x = -24 + (24 - groundShift); x < W; x += 24) {
-ctx.fillRect(x, H - GROUND + 14, 12, 6)
-}
-const bird = birdRef.current
-const birdY = bird.prevY + (bird.y - bird.prevY) * alpha
-const birdRot = bird.prevRot + (bird.rot - bird.prevRot) * alpha
-ctx.fillStyle = "rgba(46,16,101,0.3)"
-ctx.beginPath()
-ctx.arc(BIRD_X, birdY + 3, BIRD_R, 0, Math.PI * 2)
-ctx.fill()
-ctx.save()
-ctx.translate(BIRD_X, birdY)
-ctx.rotate(birdRot)
-const body = ctx.createRadialGradient(-4, -5, 2, 0, 0, BIRD_R + 2)
-body.addColorStop(0, "#fef08a")
-body.addColorStop(1, "#f59e0b")
-ctx.fillStyle = body
-ctx.beginPath()
-ctx.arc(0, 0, BIRD_R, 0, Math.PI * 2)
-ctx.fill()
-ctx.lineWidth = 2
-ctx.strokeStyle = "#b45309"
-ctx.stroke()
-ctx.fillStyle = "#f97316"
-ctx.beginPath()
-ctx.moveTo(BIRD_R - 2, -2)
-ctx.lineTo(BIRD_R + 7, 1)
-ctx.lineTo(BIRD_R - 2, 4)
-ctx.closePath()
-ctx.fill()
-ctx.fillStyle = "#4c1d95"
-ctx.font = "bold 16px sans-serif"
-ctx.textAlign = "center"
-ctx.textBaseline = "middle"
-ctx.fillText("π", 0, 1)
-ctx.restore()
-}
-let accumulator = 0
-const tick = (now: number) => {
-accumulator += Math.min(now - last, 100)
-last = now
-while (accumulator >= STEP_MS) {
-update(1)
-accumulator -= STEP_MS
-}
-draw(accumulator / STEP_MS)
-raf = requestAnimationFrame(tick)
-}
-raf = requestAnimationFrame(tick)
-return () => cancelAnimationFrame(raf)
-}, [])
-const handlePointer = () => {
-if (modeRef.current === "ready" || modeRef.current === "playing") flap()
-}
+ const drawCloud = (c: Cloud) => {
+      ctx.beginPath()
+      ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2)
+      ctx.arc(c.x + c.r * 0.9, c.y + 4, c.r * 0.75, 0, Math.PI * 2)
+      ctx.arc(c.x - c.r * 0.9, c.y + 6, c.r * 0.65, 0, Math.PI * 2)
+      ctx.fill()
+    }
+
+    const background = document.createElement("canvas")
+    background.width = W * dpr
+    background.height = H * dpr
+    const bgCtx = background.getContext("2d")
+    if (bgCtx) {
+      bgCtx.scale(dpr, dpr)
+      const sky = bgCtx.createLinearGradient(0, 0, 0, H)
+      sky.addColorStop(0, "#2e1065")
+      sky.addColorStop(0.45, "#6d28d9")
+      sky.addColorStop(0.8, "#c026d3")
+      sky.addColorStop(1, "#fb923c")
+      bgCtx.fillStyle = sky
+      bgCtx.fillRect(0, 0, W, H)
+
+      const sunY = H - GROUND - 70
+      const sun = bgCtx.createRadialGradient(W * 0.7, sunY, 6, W * 0.7, sunY, 90)
+      sun.addColorStop(0, "rgba(254,243,199,0.95)")
+      sun.addColorStop(0.35, "rgba(251,191,36,0.55)")
+      sun.addColorStop(1, "rgba(251,146,60,0)")
+      bgCtx.fillStyle = sun
+      bgCtx.fillRect(0, sunY - 100, W, 200)
+    }
+
+    const draw = (alpha: number) => {
+      ctx.drawImage(background, 0, 0, W, H)
+
+      ctx.fillStyle = "rgba(255,214,235,0.22)"
+      const cloudShift = modeRef.current === "paused" ? 0 : alpha
+      for (const c of cloudsRef.current) {
+        c.x -= c.speed * cloudShift
+        drawCloud(c)
+        c.x += c.speed * cloudShift
+      }
+
+      for (const p of pipesRef.current) {
+        const px = p.prevX + (p.x - p.prevX) * alpha
+        const topH = p.gapY - p.gap / 2
+        const bottomY = p.gapY + p.gap / 2
+        ctx.fillStyle = "#0d9488"
+        ctx.fillRect(px, 0, PIPE_W, topH)
+        ctx.fillRect(px, bottomY, PIPE_W, H - GROUND - bottomY)
+        ctx.fillStyle = "#5eead4"
+        ctx.fillRect(px + 6, 0, 8, topH)
+        ctx.fillRect(px + 6, bottomY, 8, H - GROUND - bottomY)
+        ctx.fillStyle = "#14b8a6"
+        ctx.fillRect(px - 4, topH - 18, PIPE_W + 8, 18)
+        ctx.fillRect(px - 4, bottomY, PIPE_W + 8, 18)
+        ctx.fillStyle = "rgba(19,78,74,0.45)"
+        ctx.fillRect(px - 4, topH - 4, PIPE_W + 8, 4)
+        ctx.fillRect(px - 4, bottomY + 14, PIPE_W + 8, 4)
+      }
+
+      ctx.fillStyle = "#2e1065"
+      ctx.fillRect(0, H - GROUND, W, GROUND)
+      ctx.fillStyle = "#fbbf24"
+      ctx.fillRect(0, H - GROUND, W, 5)
+      ctx.fillStyle = "#4c1d95"
+      const groundShift = (groundOffsetRef.current + groundSpeedRef.current * alpha) % 24
+      for (let x = -24 + (24 - groundShift); x < W; x += 24) {
+        ctx.fillRect(x, H - GROUND + 14, 12, 6)
+      }
+
+      const bird = birdRef.current
+      const birdY = bird.prevY + (bird.y - bird.prevY) * alpha
+      const birdRot = bird.prevRot + (bird.rot - bird.prevRot) * alpha
+      ctx.fillStyle = "rgba(46,16,101,0.3)"
+      ctx.beginPath()
+      ctx.arc(BIRD_X, birdY + 3, BIRD_R, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.save()
+      ctx.translate(BIRD_X, birdY)
+      ctx.rotate(birdRot)
+      const body = ctx.createRadialGradient(-4, -5, 2, 0, 0, BIRD_R + 2)
+      body.addColorStop(0, "#fef08a")
+      body.addColorStop(1, "#f59e0b")
+      ctx.fillStyle = body
+      ctx.beginPath()
+      ctx.arc(0, 0, BIRD_R, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.lineWidth = 2
+      ctx.strokeStyle = "#b45309"
+      ctx.stroke()
+      ctx.fillStyle = "#f97316"
+      ctx.beginPath()
+      ctx.moveTo(BIRD_R - 2, -2)
+      ctx.lineTo(BIRD_R + 7, 1)
+      ctx.lineTo(BIRD_R - 2, 4)
+      ctx.closePath()
+      ctx.fill()
+      ctx.fillStyle = "#4c1d95"
+      ctx.font = "bold 16px sans-serif"
+      ctx.textAlign = "center"
+      ctx.textBaseline = "middle"
+      ctx.fillText("π", 0, 1)
+      ctx.restore()
+    }
+
+    let accumulator = 0
+    const tick = (now: number) => {
+      accumulator += Math.min(now - last, 100)
+      last = now
+      while (accumulator >= STEP_MS) {
+        update(1)
+        accumulator -= STEP_MS
+      }
+      draw(accumulator / STEP_MS)
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [])
+
+  const handlePointer = () => {
+    if (modeRef.current === "ready" || modeRef.current === "playing") flap()
+  }
+
   const playing = mode === "ready" || mode === "playing"
 
   return (
@@ -531,6 +553,7 @@ if (modeRef.current === "ready" || modeRef.current === "playing") flap()
               best={best}
               lang={lang}
               top10={top10}
+              userBadges={userBadges}
               onPlay={startRound}
               onToggleLang={toggleLang}
             />
@@ -552,6 +575,7 @@ if (modeRef.current === "ready" || modeRef.current === "playing") flap()
             newRecord={newRecord}
             username={username}
             top10={top10}
+            lang={lang}
             onReplay={startRound}
             onMenu={goMenu}
           />
@@ -559,4 +583,5 @@ if (modeRef.current === "ready" || modeRef.current === "playing") flap()
       </div>
     </main>
   )
+}     
 }
