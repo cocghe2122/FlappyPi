@@ -92,7 +92,6 @@ export function IconButton({ label, onClick, children }: { label: string; onClic
   )
 }
 
-interface MenuProps {
 export interface LeaderboardEntry {
   username: string
   score: number
