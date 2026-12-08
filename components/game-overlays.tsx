@@ -93,28 +93,35 @@ export function IconButton({ label, onClick, children }: { label: string; onClic
 }
 
 interface MenuProps {
+export interface LeaderboardEntry {
+  username: string
+  score: number
+}
+
+interface MenuProps {
   t: Dictionary
   username: string | null
   best: number
   lang: Lang
+  top10: LeaderboardEntry[]
   onPlay: () => void
   onToggleLang: () => void
 }
 
-export function MenuScreen({ t, username, best, lang, onPlay, onToggleLang }: MenuProps) {
+export function MenuScreen({ t, username, best, lang, top10, onPlay, onToggleLang }: MenuProps) {
   return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 bg-[#2e1065]/80 px-8 text-white backdrop-blur-[2px]">
-      <div className="flex size-24 items-center justify-center rounded-full border-4 border-[#fbbf24] bg-[#5b21b6] text-5xl font-bold text-[#fbbf24] shadow-2xl">
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-[#2e1065]/85 px-6 text-white backdrop-blur-[2px]">
+      <div className="flex size-20 items-center justify-center rounded-full border-4 border-[#fbbf24] bg-[#5b21b6] text-4xl font-bold text-[#fbbf24] shadow-2xl">
         π
       </div>
       <div className="text-center">
-        <h1 className="text-balance text-4xl font-bold tracking-tight">Flappy Pi</h1>
-        <p className="mt-1 text-white/70">{t.subtitle}</p>
+        <h1 className="text-balance text-3xl font-bold tracking-tight">Flappy Pi</h1>
+        <p className="text-sm text-white/70">{t.subtitle}</p>
       </div>
-      <p className="text-center text-pretty text-white/90">
+      <p className="text-center text-sm text-white/90">
         {t.hello}, <span className="font-semibold text-[#fbbf24]">{username ?? t.guest}</span>
       </p>
-      <div className="flex w-full max-w-xs flex-col gap-3">
+      <div className="flex w-full max-w-xs flex-col gap-2.5">
         <PrimaryButton onClick={onPlay}>
           <Play className="size-5 fill-current" aria-hidden="true" />
           {t.play}
@@ -124,13 +131,36 @@ export function MenuScreen({ t, username, best, lang, onPlay, onToggleLang }: Me
           {lang === "vi" ? "Tiếng Việt · EN" : "English · VI"}
         </SecondaryButton>
       </div>
-      <div className="flex items-center gap-3 text-sm text-white/70">
-        <MedalBadge medal={medalForScore(best)} size="sm" />
-        <span>
-          {t.best}: <span className="font-semibold text-white">{best}</span>
-        </span>
+
+      {/* Bảng xếp hạng Top 10 thu gọn ngay trên Menu */}
+      <div className="w-full max-w-xs rounded-2xl border border-white/15 bg-white/10 p-3">
+        <div className="mb-2 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[#fbbf24]">
+          <span>🏆 Top 10 Pioneers</span>
+          <span>{t.best}: {best}</span>
+        </div>
+        <div className="max-h-32 space-y-1.5 overflow-y-auto pr-1 text-xs">
+          {top10.length === 0 ? (
+            <p className="py-2 text-center text-white/50">Đang tải bảng xếp hạng...</p>
+          ) : (
+            top10.map((item, idx) => (
+              <div
+                key={`${item.username}-${idx}`}
+                className={`flex items-center justify-between rounded-lg px-2 py-1 ${
+                  item.username === username ? "bg-[#fbbf24]/25 font-bold text-[#fbbf24]" : "bg-white/5 text-white/90"
+                }`}
+              >
+                <span className="truncate">
+                  <span className="mr-1.5 inline-block w-4 text-white/50">#{idx + 1}</span>
+                  @{item.username}
+                </span>
+                <span className="font-bold">{item.score}</span>
+              </div>
+            ))
+          )}
+        </div>
       </div>
-      <p className="text-center text-sm text-white/60">{t.howTo}</p>
+
+      <p className="text-center text-xs text-white/60">{t.howTo}</p>
     </div>
   )
 }
@@ -166,38 +196,61 @@ interface GameOverProps {
   score: number
   best: number
   newRecord: boolean
+  username: string | null
+  top10: LeaderboardEntry[]
   onReplay: () => void
   onMenu: () => void
 }
 
-export function GameOverScreen({ t, score, best, newRecord, onReplay, onMenu }: GameOverProps) {
+export function GameOverScreen({ t, score, best, newRecord, username, top10, onReplay, onMenu }: GameOverProps) {
   const medal = medalForScore(score)
   return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 bg-[#2e1065]/85 px-8 text-white backdrop-blur-[2px]">
-      <h2 className="text-3xl font-bold">{t.gameOver}</h2>
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3.5 bg-[#2e1065]/90 px-6 text-white backdrop-blur-[2px]">
+      <h2 className="text-2xl font-bold">{t.gameOver}</h2>
       {newRecord && (
-        <p className="rounded-full bg-[#fbbf24] px-4 py-1 text-sm font-bold text-[#3b0764]" role="status">
+        <p className="rounded-full bg-[#fbbf24] px-3.5 py-0.5 text-xs font-bold text-[#3b0764]" role="status">
           {t.newRecord}
         </p>
       )}
-      <div className="flex w-full max-w-xs items-center justify-between rounded-3xl border border-white/20 bg-white/10 p-5">
-        <div className="flex flex-col gap-3">
+      <div className="flex w-full max-w-xs items-center justify-between rounded-2xl border border-white/20 bg-white/10 p-4">
+        <div className="flex flex-col gap-2">
           <div>
-            <p className="text-xs uppercase tracking-wide text-white/60">{t.score}</p>
-            <p className="text-4xl font-bold leading-none">{score}</p>
+            <p className="text-[11px] uppercase tracking-wide text-white/60">{t.score}</p>
+            <p className="text-3xl font-bold leading-none">{score}</p>
           </div>
           <div>
-            <p className="text-xs uppercase tracking-wide text-white/60">{t.best}</p>
-            <p className="text-xl font-semibold leading-none">{best}</p>
+            <p className="text-[11px] uppercase tracking-wide text-white/60">{t.best}</p>
+            <p className="text-lg font-semibold leading-none">{best}</p>
           </div>
         </div>
-        <div className="flex flex-col items-center gap-2 text-center">
-          <MedalBadge medal={medal} />
-          <p className="max-w-24 text-xs text-white/80">{medalLabel(t, medal)}</p>
+        <div className="flex flex-col items-center gap-1.5 text-center">
+          <MedalBadge medal={medal} size="sm" />
+          <p className="max-w-24 text-[11px] text-white/80">{medalLabel(t, medal)}</p>
         </div>
       </div>
-      <p className="text-xs text-white/50">{t.medalHint}</p>
-      <div className="flex w-full max-w-xs flex-col gap-3">
+
+      {/* Bảng xếp hạng Top 10 cập nhật trực tiếp sau khi chơi */}
+      <div className="w-full max-w-xs rounded-2xl border border-white/15 bg-white/10 p-3">
+        <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-[#fbbf24]">🏆 Top 10 Pioneers</p>
+        <div className="max-h-28 space-y-1 overflow-y-auto pr-1 text-xs">
+          {top10.map((item, idx) => (
+            <div
+              key={`${item.username}-${idx}`}
+              className={`flex items-center justify-between rounded-lg px-2 py-1 ${
+                item.username === username ? "bg-[#fbbf24]/25 font-bold text-[#fbbf24]" : "bg-white/5 text-white/90"
+              }`}
+            >
+              <span className="truncate">
+                <span className="mr-1.5 inline-block w-4 text-white/50">#{idx + 1}</span>
+                @{item.username}
+              </span>
+              <span className="font-bold">{item.score}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex w-full max-w-xs flex-col gap-2.5">
         <PrimaryButton onClick={onReplay}>
           <RotateCcw className="size-5" aria-hidden="true" />
           {t.replay}
@@ -242,21 +295,17 @@ export function Hud({ t, score, soundOn, showPause, onPause, onToggleSound, toas
           {score}
         </p>
         <div className="pointer-events-auto">
-          <IconButton label={soundOn ? t.soundOff : t.soundOn} onClick={onToggleSound}>
-            {soundOn ? (
-              <Volume2 className="size-5" aria-hidden="true" />
-            ) : (
-              <VolumeX className="size-5" aria-hidden="true" />
-            )}
+          <IconButton label={soundOn ? t.mute : t.unmute} onClick={onToggleSound}>
+            {soundOn ? <Volume2 className="size-5" aria-hidden="true" /> : <VolumeX className="size-5" aria-hidden="true" />}
           </IconButton>
         </div>
       </div>
       {toast && (
         <div
-          className="pointer-events-none absolute inset-x-0 top-20 flex justify-center"
           role="status"
+          className="pointer-events-none absolute inset-x-0 top-20 flex justify-center px-4"
         >
-          <span className="rounded-full bg-[#fbbf24] px-4 py-1.5 text-sm font-bold text-[#3b0764] shadow-lg">
+          <span className="rounded-full bg-[#fbbf24] px-4 py-1 text-sm font-bold text-[#3b0764] shadow-lg">
             {toast}
           </span>
         </div>
@@ -264,3 +313,4 @@ export function Hud({ t, score, soundOn, showPause, onPause, onToggleSound, toas
     </>
   )
 }
+
