@@ -250,7 +250,6 @@ interface GameOverProps {
 }
 
 export function GameOverScreen({
-export function GameOverScreen({
   t,
   score,
   best,
